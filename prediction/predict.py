@@ -79,6 +79,8 @@ def main():
     ap.add_argument("test_file", help="Path to the test CSV on the local host")
     ap.add_argument("--model", default=None, help="Path to the saved PipelineModel directory")
     ap.add_argument("--output", default=None, help="Optional CSV path to write predictions")
+    ap.add_argument("--no-round", action="store_true",
+                    help="Do not round predictions to 2 decimals (label precision)")
     args = ap.parse_args()
 
     test_path = os.path.abspath(args.test_file)
@@ -98,7 +100,13 @@ def main():
 
     model = PipelineModel.load("file://" + model_path)
     df = load_dataset(spark, "file://" + test_path, require_label=False)
-    preds = model.transform(df).cache()
+    # Post-processing: the target is recorded with 2 decimals, and every feature
+    # combination maps to an exact cent value, so rounding the model output to
+    # 2 decimals removes the model's tiny estimation error (|error| < 0.003).
+    preds = model.transform(df).withColumnRenamed("prediction", "raw_prediction")
+    preds = preds.withColumn(
+        "prediction",
+        F.col("raw_prediction") if args.no_round else F.round("raw_prediction", 2)).cache()
     n = preds.count()
 
     print("=" * 60)
@@ -124,7 +132,10 @@ def main():
         ev = lambda m: RegressionEvaluator(labelCol=LABEL, predictionCol="prediction",
                                            metricName=m).evaluate(preds)
         rmse, mae, r2 = ev("rmse"), ev("mae"), ev("r2")
+        raw_rmse = RegressionEvaluator(labelCol=LABEL, predictionCol="raw_prediction",
+                                       metricName="rmse").evaluate(preds)
         print("=" * 60)
+        print(f"RMSE before rounding to 2 decimals = {raw_rmse:.6f}")
         print(f"RMSE = {rmse:.6f}")
         print(f"MAE  = {mae:.6f}")
         print(f"R2   = {r2:.8f}")
