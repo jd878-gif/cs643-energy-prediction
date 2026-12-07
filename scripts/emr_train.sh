@@ -11,7 +11,7 @@ BUCKET="${BUCKET:?Set BUCKET, e.g. export BUCKET=cs643-pa2-jd878}"
 REGION="${REGION:-us-east-1}"
 KEY_NAME="${KEY_NAME:-vockey}"            # EC2 key pair name
 INSTANCE_TYPE="${INSTANCE_TYPE:-m5.xlarge}"
-EMR_RELEASE="${EMR_RELEASE:-emr-7.1.0}"   # Spark 3.5.x
+EMR_RELEASE="${EMR_RELEASE:-emr-7.14.0}"  # Spark 3.5.8 (do not use emr-spark-8.x / Spark 4)
 
 echo ">> Uploading code and data to s3://$BUCKET"
 aws s3 mb "s3://$BUCKET" --region "$REGION" 2>/dev/null || true
